@@ -12,6 +12,8 @@ Create matching profile pictures from the same artwork. A portable Windows app w
 - Live preview next to the artwork, with full-rectangle and round-profile views.
 - Drag and drop PNG, JPG, WebP or GIF files. Everything stays on your computer.
 - Free proportions or locked `1:1`, `3:4`, `4:3`, `9:16` and `16:9`.
+- Optional pair controls to lock both crops to `1:1` and prevent shared pixels, with edges allowed to touch.
+- Join two square crops along a full edge so they keep the same size and move or resize together.
 - Zoom, undo/redo and pixel-precise arrow-key movement.
 - Original size or a longest side of 256, 512, 1024 or 2048 px, preserving proportions.
 - Save both pictures into one folder; confirm before replacing existing files.
@@ -59,6 +61,10 @@ Crie duas fotos de perfil combinando a partir da mesma arte. O aplicativo funcio
 **[Baixar aplicativo para Windows](https://github.com/GabiZips/matching-icon-cropper/releases/latest)**
 
 Arraste a imagem para o app, ajuste as duas áreas e acompanhe o preview ao lado. Escolha entre proporções fixas ou livres, use o zoom e as setas para acertar detalhes e desfaça/refaça alterações quando precisar.
+
+Em **Opções da dupla**, marque **Ambos em 1:1** para travar os dois recortes como quadrados. Marque **Sem sobreposição** para impedir que compartilhem pixels. As bordas podem encostar, e as duas opções funcionam de forma independente.
+
+Com os dois recortes em `1:1`, marque **Mesmo tamanho e encostados** para uni-los por uma borda inteira. O app escolhe encaixar lado a lado ou um em cima do outro conforme a posição dos recortes e o espaço na imagem. Mova ou redimensione qualquer um para ajustar a dupla inteira.
 
 O modo redondo simula o centro da imagem em uma foto de perfil; os arquivos exportados mantêm o recorte completo. Escolha o tamanho do lado maior, salve a dupla em uma pasta ou exporte apenas o ícone selecionado. Em GIFs, é possível acompanhar o progresso e cancelar o processamento.
 

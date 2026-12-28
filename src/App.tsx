@@ -5,24 +5,35 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from "react";
+import { version } from "../package.json";
 import appIcon from "../assets/app-icon.png";
 import {
   ASPECTS,
   ASPECT_LABELS,
   ICON_IDS,
+  constrainCrop,
   fitCrop,
+  fitJoinedCrops,
+  joinCrops,
   outputSize,
   safeFilename,
+  separateCrops,
   type Crop,
+  type CropPair,
+  type CropRatios,
   type Dimensions,
   type IconId,
+  type JoinedLayout,
 } from "./crop";
 
 type Editor = {
-  crops: Record<IconId, Crop>;
+  crops: CropPair;
   names: Record<IconId, string>;
   colors: Record<IconId, string>;
-  ratios: Record<IconId, number | null>;
+  ratios: CropRatios;
+  squarePair: boolean;
+  preventOverlap: boolean;
+  joined: JoinedLayout | null;
 };
 type Drag = {
   icon: IconId;
@@ -41,6 +52,9 @@ const initialEditor: Editor = {
   names: DEFAULT_NAMES,
   colors: { icon1: "#e35da7", icon2: "#45c7ba" },
   ratios: { icon1: 1, icon2: 1 },
+  squarePair: false,
+  preventOverlap: false,
+  joined: null,
 };
 declare global {
   interface Window {
@@ -58,6 +72,12 @@ function textColor(hex: string) {
   return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.179
     ? "#17152d"
     : "#ffffff";
+}
+
+function resizeToRatio(crop: Crop, ratio: number | null) {
+  return ratio
+    ? { ...crop, width: Math.sqrt(crop.width * crop.height * ratio) }
+    : crop;
 }
 
 export default function App() {
@@ -183,13 +203,20 @@ export default function App() {
           bounds,
         );
       };
+      let crops = {
+        icon1: makeCrop("icon1", false),
+        icon2: makeCrop("icon2", true),
+      };
+      const preventOverlap = current.preventOverlap && bounds.width * bounds.height > 1;
+      const joined = current.joined ? joinCrops(crops, bounds) : null;
+      if (joined) crops = joined.crops;
+      else if (preventOverlap) crops = separateCrops(crops, bounds, current.ratios);
       change(
         {
           ...current,
-          crops: {
-            icon1: makeCrop("icon1", false),
-            icon2: makeCrop("icon2", true),
-          },
+          preventOverlap,
+          joined: joined?.layout ?? null,
+          crops,
         },
         false,
       );
@@ -210,6 +237,21 @@ export default function App() {
       if (request === loadRequest.current) setLoading(false);
     }
   }
+  function editCrops(
+    current: Editor,
+    icon: IconId,
+    crop: Crop,
+    ratio: number | null,
+  ) {
+    if (current.joined) return fitJoinedCrops(crop, dimensions, current.joined, icon);
+    const fitted = fitCrop(crop, dimensions, ratio ?? undefined);
+    if (!current.preventOverlap) return { ...current.crops, [icon]: fitted };
+    const other = icon === "icon1" ? "icon2" : "icon1";
+    return {
+      ...current.crops,
+      [icon]: constrainCrop(fitted, current.crops[icon], current.crops[other], dimensions, ratio),
+    };
+  }
   function updateCrop(field: keyof Crop, value: number) {
     const current = editorRef.current;
     const ratio = current.ratios[active];
@@ -217,10 +259,7 @@ export default function App() {
     if (ratio && field === "height") crop.width = value * ratio;
     change({
       ...current,
-      crops: {
-        ...current.crops,
-        [active]: fitCrop(crop, dimensions, ratio || undefined),
-      },
+      crops: editCrops(current, active, crop, field === "x" || field === "y" ? null : ratio),
     });
   }
   function startDrag(
@@ -250,7 +289,7 @@ export default function App() {
     const dy = ((event.clientY - drag.y) * dimensions.height) / rect.height;
     const current = editorRef.current;
     const ratio = current.ratios[drag.icon];
-    let crop = { ...drag.crop };
+    const crop = { ...drag.crop };
     if (drag.mode === "move") {
       crop.x += dx;
       crop.y += dy;
@@ -260,28 +299,68 @@ export default function App() {
       crop.width += dx;
       crop.height += dy;
     }
-    crop = fitCrop(crop, dimensions, ratio || undefined);
+    const crops = editCrops(current, drag.icon, crop, drag.mode === "move" ? null : ratio);
     change(
-      { ...current, crops: { ...current.crops, [drag.icon]: crop } },
+      { ...current, crops },
       false,
     );
   }
   function setRatio(value: string) {
-    if (value === "custom") return;
     const current = editorRef.current;
+    if (value === "custom" || current.squarePair || current.joined) return;
     const ratio = value === "free" ? null : Number(value);
-    const crop = current.crops[active];
-    const width = ratio
-      ? Math.sqrt(crop.width * crop.height * ratio)
-      : crop.width;
+    const crop = resizeToRatio(current.crops[active], ratio);
     change({
       ...current,
       ratios: { ...current.ratios, [active]: ratio },
-      crops: {
-        ...current.crops,
-        [active]: fitCrop({ ...crop, width }, dimensions, ratio || undefined),
-      },
+      crops: editCrops(current, active, crop, ratio),
     });
+  }
+  function setSquarePair(squarePair: boolean) {
+    const current = editorRef.current;
+    if (!squarePair) {
+      change({ ...current, squarePair });
+      return;
+    }
+    const ratios = { icon1: 1, icon2: 1 };
+    const crops = {
+      icon1: fitCrop(resizeToRatio(current.crops.icon1, 1), dimensions, 1),
+      icon2: fitCrop(resizeToRatio(current.crops.icon2, 1), dimensions, 1),
+    };
+    change({
+      ...current,
+      squarePair,
+      ratios,
+      crops: source && current.preventOverlap
+        ? separateCrops(crops, dimensions, ratios)
+        : crops,
+    });
+  }
+  function setPreventOverlap(preventOverlap: boolean) {
+    const current = editorRef.current;
+    change({
+      ...current,
+      preventOverlap,
+      crops: source && preventOverlap
+        ? separateCrops(current.crops, dimensions, current.ratios)
+        : current.crops,
+    });
+  }
+  function setJoined(checked: boolean) {
+    const current = editorRef.current;
+    if (!checked) {
+      change({ ...current, joined: null });
+      return;
+    }
+    const joined = joinCrops(current.crops, dimensions);
+    if (joined) {
+      change({
+        ...current,
+        joined: joined.layout,
+        ratios: { icon1: 1, icon2: 1 },
+        crops: joined.crops,
+      });
+    }
   }
   async function exportIcons(ids: IconId[]) {
     if (!source || busy) return;
@@ -357,6 +436,9 @@ export default function App() {
   }
   const crop = editor.crops[active];
   const ratio = editor.ratios[active];
+  const singlePixel = dimensions.width === 1 && dimensions.height === 1;
+  const bothSquare = ICON_IDS.every((id) => editor.crops[id].width === editor.crops[id].height);
+  const ratioLocked = editor.squarePair || editor.joined !== null;
   const displayName = (id: IconId) =>
     editor.names[id].trim() || DEFAULT_NAMES[id];
   const upscaling = ICON_IDS.some(
@@ -479,6 +561,43 @@ export default function App() {
               </select>
             </label>
           </div>
+          <fieldset disabled={busy} className="pair-settings">
+            <legend>Opções da dupla</legend>
+            <label>
+              <input
+                type="checkbox"
+                checked={editor.squarePair}
+                onChange={(e) => setSquarePair(e.target.checked)}
+              />
+              Ambos em 1:1
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={editor.preventOverlap}
+                disabled={singlePixel}
+                onChange={(e) => setPreventOverlap(e.target.checked)}
+              />
+              Sem sobreposição
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={editor.joined !== null}
+                disabled={!source || singlePixel || !bothSquare}
+                onChange={(e) => setJoined(e.target.checked)}
+              />
+              Mesmo tamanho e encostados
+            </label>
+            {singlePixel && (
+              <p className="hint">
+                São necessários pelo menos dois pixels para separar os recortes.
+              </p>
+            )}
+            {source && !bothSquare && (
+              <p className="hint">Deixe os dois recortes em 1:1 para encaixar as bordas.</p>
+            )}
+          </fieldset>
           {!source ? (
             <div className="empty-state">
               Sua arte aparece aqui.
@@ -489,7 +608,7 @@ export default function App() {
             <>
               <div className="stage-scroll">
                 <div
-                  className="image-stage"
+                  className={`image-stage${editor.joined ? " joined" : ""}`}
                   ref={stageRef}
                   style={{ width: `${zoom}%` }}
                   onPointerMove={moveDrag}
@@ -585,6 +704,7 @@ export default function App() {
                 Proporção
                 <select
                   aria-label="Proporção"
+                  disabled={ratioLocked}
                   value={
                     ratio === null
                       ? "free"
@@ -607,6 +727,7 @@ export default function App() {
               </label>
               <button
                 className="lock-button"
+                disabled={ratioLocked}
                 onClick={() => {
                   const current = editorRef.current;
                   change({
@@ -800,7 +921,7 @@ export default function App() {
         </aside>
       </div>
       <footer>
-        Matching Icon Cropper · 0.5.0 · Feito para duplas de qualquer universo
+        Matching Icon Cropper · {version} · Feito para duplas de qualquer universo
       </footer>
     </main>
   );

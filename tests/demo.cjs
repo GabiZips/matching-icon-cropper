@@ -59,6 +59,10 @@ module.exports = async function demo() {
   }
   if (document.querySelector(".image-stage img")?.naturalWidth !== 1200)
     throw new Error("Demo image did not load");
+  [...document.querySelectorAll(".pair-settings label")]
+    .find((label) => label.textContent === "Mesmo tamanho e encostados")
+    .querySelector("input")
+    .click();
   [...document.querySelectorAll("button")]
     .find((b) => b.textContent === "Perfil redondo")
     .click();

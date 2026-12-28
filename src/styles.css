@@ -161,6 +161,38 @@ h2 {
 .toolbar select {
   width: 100px;
 }
+.pair-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 8px 12px 12px;
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.pair-settings legend {
+  padding: 0 5px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.pair-settings label {
+  display: flex;
+  align-items: center;
+}
+.pair-settings input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--purple);
+}
+.pair-settings input:disabled {
+  opacity: 0.5;
+}
+.pair-settings .hint {
+  margin: 0;
+  flex-basis: 100%;
+}
 .empty-state {
   display: grid;
   align-content: center;
@@ -231,6 +263,15 @@ h2 {
   background: var(--crop-color);
   border-radius: 50%;
   cursor: nwse-resize;
+}
+.image-stage.joined .crop-box i {
+  right: 0;
+  bottom: 0;
+  width: min(17px, 100%);
+  height: min(17px, 100%);
+}
+.image-stage.joined .crop-box span {
+  pointer-events: none;
 }
 .hint {
   margin: 12px 0;

@@ -165,7 +165,7 @@ if (!process.versions.electron) {
         (await window.webContents.capturePage()).toPNG(),
       );
       console.log(
-        "PASS: invalid input, drag/drop, ratio, zoom, undo/redo, keyboard, live preview, PNG pixels/sizes, paired save, GIF transparency/timing/loop and cancellation.",
+        "PASS: invalid input, drag/drop, ratio, pair options, zoom, undo/redo, keyboard, live preview, PNG pixels/sizes, paired save, GIF transparency/timing/loop and cancellation.",
       );
       app.exit(0);
     } catch (error) {
